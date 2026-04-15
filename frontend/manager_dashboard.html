@@ -1,0 +1,329 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Dashboard менеджера</title>
+    <style>
+        body {
+            font-family: Arial, sans-serif;
+            margin: 32px;
+            line-height: 1.4;
+            background: #fafafa;
+            color: #222;
+        }
+        h1, h2 {
+            margin-bottom: 8px;
+        }
+        .muted {
+            color: #666;
+        }
+        .toolbar, .filters, .pagination, .summary-list {
+            display: flex;
+            gap: 12px;
+            align-items: center;
+            flex-wrap: wrap;
+        }
+        .toolbar, .filters, .pagination {
+            margin-bottom: 16px;
+        }
+        input, select, button {
+            font: inherit;
+            padding: 8px 10px;
+        }
+        .cards {
+            display: grid;
+            grid-template-columns: repeat(5, minmax(0, 1fr));
+            gap: 16px;
+            margin: 20px 0 24px;
+        }
+        .card {
+            background: #fff;
+            border: 1px solid #ddd;
+            border-radius: 10px;
+            padding: 16px;
+            box-shadow: 0 1px 2px rgba(0, 0, 0, 0.04);
+        }
+        .card-value {
+            font-size: 28px;
+            font-weight: bold;
+            margin: 6px 0;
+        }
+        .analytics-grid {
+            display: grid;
+            grid-template-columns: 2fr 1fr 1fr;
+            gap: 16px;
+            margin-bottom: 24px;
+        }
+        .panel {
+            background: #fff;
+            border: 1px solid #ddd;
+            border-radius: 10px;
+            padding: 16px;
+        }
+        table {
+            width: 100%;
+            border-collapse: collapse;
+            background: #fff;
+        }
+        th, td {
+            border: 1px solid #ddd;
+            padding: 8px;
+            text-align: left;
+            vertical-align: top;
+            font-size: 14px;
+        }
+        th {
+            background: #f5f5f5;
+        }
+        .status-pill {
+            display: inline-block;
+            padding: 4px 8px;
+            border-radius: 999px;
+            background: #eef2ff;
+            color: #334155;
+            white-space: nowrap;
+        }
+        .summary-item {
+            padding: 6px 10px;
+            background: #f5f5f5;
+            border-radius: 999px;
+        }
+        @media (max-width: 1200px) {
+            .cards {
+                grid-template-columns: repeat(2, minmax(0, 1fr));
+            }
+            .analytics-grid {
+                grid-template-columns: 1fr;
+            }
+        }
+        @media (max-width: 700px) {
+            .cards {
+                grid-template-columns: 1fr;
+            }
+        }
+    </style>
+</head>
+<body>
+    <h1>Dashboard менеджера</h1>
+    <p class="muted">Управление заказами, быстрый поиск по клиентам и сводная аналитика по статусам и каналам.</p>
+
+    <div class="toolbar">
+        <a href="/demo-shop">Демо-магазин</a>
+        <a href="/operator">Операторская панель</a>
+        <button id="refresh-button" type="button">Обновить</button>
+        <button id="reset-button" type="button">Сбросить фильтры</button>
+        <span class="muted" id="page-info">Страница 1</span>
+    </div>
+
+    <div class="filters">
+        <input id="search-input" placeholder="Поиск: ID, клиент, email, телефон, адрес" />
+        <select id="status-filter">
+            <option value="">Все статусы</option>
+            <option value="queued">queued</option>
+            <option value="processing">processing</option>
+            <option value="processed">processed</option>
+            <option value="needs_clarification">needs_clarification</option>
+            <option value="failed">failed</option>
+        </select>
+        <select id="channel-filter">
+            <option value="">Все каналы</option>
+            <option value="email">email</option>
+            <option value="web_form">web_form</option>
+        </select>
+        <select id="page-size">
+            <option value="10">10</option>
+            <option value="20" selected>20</option>
+            <option value="50">50</option>
+            <option value="100">100</option>
+        </select>
+    </div>
+
+    <section class="cards">
+        <div class="card">
+            <div class="muted">Всего заказов</div>
+            <div class="card-value" id="total-orders">0</div>
+            <div class="muted">Общий объём intake</div>
+        </div>
+        <div class="card">
+            <div class="muted">Обработано</div>
+            <div class="card-value" id="processed-orders">0</div>
+            <div class="muted">Успешно прошли workflow</div>
+        </div>
+        <div class="card">
+            <div class="muted">Требуют уточнения</div>
+            <div class="card-value" id="needs-clarification">0</div>
+            <div class="muted">Нужно действие менеджера</div>
+        </div>
+        <div class="card">
+            <div class="muted">Доля обработки</div>
+            <div class="card-value" id="processing-rate">0%</div>
+            <div class="muted">Processed / total</div>
+        </div>
+        <div class="card">
+            <div class="muted">Доля уточнений</div>
+            <div class="card-value" id="clarification-rate">0%</div>
+            <div class="muted">Needs clarification / total</div>
+        </div>
+    </section>
+
+    <section class="analytics-grid">
+        <div class="panel">
+            <h2>Список заказов</h2>
+            <table>
+                <thead>
+                    <tr>
+                        <th>ID</th>
+                        <th>Клиент</th>
+                        <th>Контакты</th>
+                        <th>Канал</th>
+                        <th>Статус</th>
+                        <th>Уточнение</th>
+                        <th>Создан</th>
+                    </tr>
+                </thead>
+                <tbody id="orders-body"></tbody>
+            </table>
+        </div>
+
+        <div class="panel">
+            <h2>По статусам</h2>
+            <div class="summary-list" id="status-summary">Нет данных</div>
+        </div>
+
+        <div class="panel">
+            <h2>По каналам</h2>
+            <div class="summary-list" id="channel-summary">Нет данных</div>
+        </div>
+    </section>
+
+    <div class="pagination">
+        <button id="prev-page" type="button">Назад</button>
+        <button id="next-page" type="button">Вперёд</button>
+    </div>
+
+    <script>
+        const ordersBody = document.getElementById("orders-body");
+        const refreshButton = document.getElementById("refresh-button");
+        const resetButton = document.getElementById("reset-button");
+        const prevPageButton = document.getElementById("prev-page");
+        const nextPageButton = document.getElementById("next-page");
+        const pageInfo = document.getElementById("page-info");
+        const searchInput = document.getElementById("search-input");
+        const statusFilter = document.getElementById("status-filter");
+        const channelFilter = document.getElementById("channel-filter");
+        const pageSizeSelect = document.getElementById("page-size");
+        const totalOrders = document.getElementById("total-orders");
+        const processedOrders = document.getElementById("processed-orders");
+        const needsClarification = document.getElementById("needs-clarification");
+        const processingRate = document.getElementById("processing-rate");
+        const clarificationRate = document.getElementById("clarification-rate");
+        const statusSummary = document.getElementById("status-summary");
+        const channelSummary = document.getElementById("channel-summary");
+
+        let currentPage = 1;
+
+        function renderSummary(container, items) {
+            const entries = Object.entries(items || {});
+            if (!entries.length) {
+                container.innerHTML = "Нет данных";
+                return;
+            }
+
+            container.innerHTML = entries.map(([key, value]) => `
+                <span class="summary-item">${key}: ${value}</span>
+            `).join("");
+        }
+
+        function renderOrders(rows) {
+            if (!rows.length) {
+                ordersBody.innerHTML = "<tr><td colspan='7'>Нет данных</td></tr>";
+                return;
+            }
+
+            ordersBody.innerHTML = rows.map((order) => `
+                <tr>
+                    <td>${order.id ?? ""}</td>
+                    <td>${order.customer_name ?? ""}</td>
+                    <td>
+                        ${order.customer_email ?? ""}<br />
+                        <span class="muted">${order.customer_phone ?? ""}</span>
+                    </td>
+                    <td>${order.source_channel ?? ""}</td>
+                    <td><span class="status-pill">${order.status ?? ""}</span></td>
+                    <td>${order.customer_reply_text ?? ""}</td>
+                    <td>${order.created_at ?? ""}</td>
+                </tr>
+            `).join("");
+        }
+
+        async function loadDashboard() {
+            const params = new URLSearchParams();
+            if (searchInput.value.trim()) params.set("search", searchInput.value.trim());
+            if (statusFilter.value) params.set("status", statusFilter.value);
+            if (channelFilter.value) params.set("source_channel", channelFilter.value);
+            params.set("page", String(currentPage));
+            params.set("page_size", pageSizeSelect.value);
+
+            const [ordersResponse, statsResponse] = await Promise.all([
+                fetch(`/api/v1/orders?${params.toString()}`),
+                fetch("/api/v1/orders/stats"),
+            ]);
+            const ordersData = await ordersResponse.json();
+            const statsData = await statsResponse.json();
+
+            renderOrders(ordersData.items ?? []);
+            totalOrders.textContent = String(statsData.total_orders ?? 0);
+            processedOrders.textContent = String(statsData.processed_orders ?? 0);
+            needsClarification.textContent = String(statsData.needs_clarification ?? 0);
+            processingRate.textContent = `${statsData.processing_rate ?? 0}%`;
+            clarificationRate.textContent = `${statsData.clarification_rate ?? 0}%`;
+            renderSummary(statusSummary, statsData.by_status);
+            renderSummary(channelSummary, statsData.by_channel);
+
+            const total = Number(ordersData.total ?? 0);
+            const pageSize = Number(ordersData.page_size ?? pageSizeSelect.value);
+            const totalPages = Math.max(1, Math.ceil(total / pageSize));
+            pageInfo.textContent = `Страница ${ordersData.page ?? currentPage} из ${totalPages}, заказов: ${total}`;
+            prevPageButton.disabled = currentPage <= 1;
+            nextPageButton.disabled = currentPage >= totalPages;
+        }
+
+        function resetFilters() {
+            searchInput.value = "";
+            statusFilter.value = "";
+            channelFilter.value = "";
+            pageSizeSelect.value = "20";
+            currentPage = 1;
+            loadDashboard();
+        }
+
+        refreshButton.addEventListener("click", loadDashboard);
+        resetButton.addEventListener("click", resetFilters);
+        prevPageButton.addEventListener("click", () => {
+            if (currentPage > 1) {
+                currentPage -= 1;
+                loadDashboard();
+            }
+        });
+        nextPageButton.addEventListener("click", () => {
+            currentPage += 1;
+            loadDashboard();
+        });
+
+        [searchInput, statusFilter, channelFilter, pageSizeSelect].forEach((element) => {
+            element.addEventListener("change", () => {
+                currentPage = 1;
+                loadDashboard();
+            });
+            element.addEventListener("input", () => {
+                currentPage = 1;
+                loadDashboard();
+            });
+        });
+
+        loadDashboard();
+        setInterval(loadDashboard, 10000);
+    </script>
+</body>
+</html>

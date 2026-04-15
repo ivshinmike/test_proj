@@ -1,0 +1,18 @@
+From: procurement@example.com
+To: sales@example-store.test
+Subject: Order for office equipment
+MIME-Version: 1.0
+Content-Type: text/plain; charset="utf-8"
+
+Hello team,
+
+Please create an order for the following items:
+- 3 laptop stands
+- 2 monitor arms
+
+Delivery address: Saint Petersburg, Nevsky 10
+Contact: Ivan Petrov, +7 999 888 77 66, ivan.petrov@example.com
+Notes: Call before delivery.
+
+Best regards,
+Ivan

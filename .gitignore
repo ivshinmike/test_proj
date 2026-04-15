@@ -1,0 +1,8 @@
+.env
+backend/*.db
+logs/
+__pycache__
+.pytest_cache
+.venv
+venv
+backend/venv

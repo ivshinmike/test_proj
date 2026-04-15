@@ -1,0 +1,196 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Аудит</title>
+    <style>
+        body {
+            font-family: Arial, sans-serif;
+            margin: 32px;
+            line-height: 1.4;
+        }
+        h1 {
+            margin-bottom: 8px;
+        }
+        .toolbar, .filters, .pagination {
+            display: flex;
+            gap: 12px;
+            align-items: center;
+            flex-wrap: wrap;
+            margin-bottom: 16px;
+        }
+        input, select, button {
+            font: inherit;
+            padding: 8px 10px;
+        }
+        table {
+            width: 100%;
+            border-collapse: collapse;
+            font-size: 14px;
+        }
+        th, td {
+            border: 1px solid #ddd;
+            padding: 8px;
+            text-align: left;
+            vertical-align: top;
+        }
+        th {
+            background: #f5f5f5;
+        }
+        .muted {
+            color: #666;
+        }
+    </style>
+</head>
+<body>
+    <h1>Аудит системы</h1>
+    <div class="toolbar">
+        <a href="/operator">Вернуться в операторскую панель</a>
+        <button id="refresh-button" type="button">Обновить</button>
+        <button id="reset-button" type="button">Сбросить фильтры</button>
+        <span class="muted" id="page-info">Страница 1</span>
+    </div>
+
+    <div class="filters">
+        <input id="filter-order-id" placeholder="order_id" />
+        <select id="filter-actor-type">
+            <option value="">Все actor_type</option>
+            <option value="operator">operator</option>
+            <option value="system">system</option>
+        </select>
+        <input id="filter-action" placeholder="action" />
+        <select id="filter-status">
+            <option value="">Все status</option>
+            <option value="sent">sent</option>
+            <option value="skipped">skipped</option>
+            <option value="failed">failed</option>
+        </select>
+        <input id="filter-request-id" placeholder="request_id" />
+        <select id="page-size">
+            <option value="20">20</option>
+            <option value="50" selected>50</option>
+            <option value="100">100</option>
+        </select>
+    </div>
+
+    <table>
+        <thead>
+            <tr>
+                <th>ID</th>
+                <th>Request ID</th>
+                <th>Order ID</th>
+                <th>Actor</th>
+                <th>Action</th>
+                <th>Entity</th>
+                <th>Status</th>
+                <th>Created</th>
+            </tr>
+        </thead>
+        <tbody id="audit-body"></tbody>
+    </table>
+
+    <div class="pagination">
+        <button id="prev-page" type="button">Назад</button>
+        <button id="next-page" type="button">Вперёд</button>
+    </div>
+
+    <script>
+        const auditBody = document.getElementById("audit-body");
+        const refreshButton = document.getElementById("refresh-button");
+        const resetButton = document.getElementById("reset-button");
+        const prevPageButton = document.getElementById("prev-page");
+        const nextPageButton = document.getElementById("next-page");
+        const pageInfo = document.getElementById("page-info");
+
+        const filterOrderId = document.getElementById("filter-order-id");
+        const filterActorType = document.getElementById("filter-actor-type");
+        const filterAction = document.getElementById("filter-action");
+        const filterStatus = document.getElementById("filter-status");
+        const filterRequestId = document.getElementById("filter-request-id");
+        const pageSizeSelect = document.getElementById("page-size");
+
+        let currentPage = 1;
+        let totalItems = 0;
+
+        function renderRows(rows) {
+            if (!rows.length) {
+                auditBody.innerHTML = "<tr><td colspan='8'>Нет данных</td></tr>";
+                return;
+            }
+
+            auditBody.innerHTML = rows.map((row) => `
+                <tr>
+                    <td>${row.id ?? ""}</td>
+                    <td>${row.request_id ?? ""}</td>
+                    <td>${row.order_id ?? ""}</td>
+                    <td>${row.actor_type ?? ""}</td>
+                    <td>${row.action ?? ""}</td>
+                    <td>${row.entity_type ?? ""}:${row.entity_id ?? ""}</td>
+                    <td>${row.status ?? ""}</td>
+                    <td>${row.created_at ?? ""}</td>
+                </tr>
+            `).join("");
+        }
+
+        async function loadAudit() {
+            const params = new URLSearchParams();
+            if (filterOrderId.value.trim()) params.set("order_id", filterOrderId.value.trim());
+            if (filterActorType.value) params.set("actor_type", filterActorType.value);
+            if (filterAction.value.trim()) params.set("action", filterAction.value.trim());
+            if (filterStatus.value) params.set("status", filterStatus.value);
+            if (filterRequestId.value.trim()) params.set("request_id", filterRequestId.value.trim());
+            params.set("page", String(currentPage));
+            params.set("page_size", pageSizeSelect.value);
+
+            const response = await fetch(`/api/v1/audit-logs?${params.toString()}`);
+            const data = await response.json();
+
+            totalItems = data.total ?? 0;
+            renderRows(data.items ?? []);
+            const pageSize = Number(data.page_size ?? pageSizeSelect.value);
+            const totalPages = Math.max(1, Math.ceil(totalItems / pageSize));
+            pageInfo.textContent = `Страница ${data.page ?? currentPage} из ${totalPages}, записей: ${totalItems}`;
+            prevPageButton.disabled = currentPage <= 1;
+            nextPageButton.disabled = currentPage >= totalPages;
+        }
+
+        function resetFilters() {
+            filterOrderId.value = "";
+            filterActorType.value = "";
+            filterAction.value = "";
+            filterStatus.value = "";
+            filterRequestId.value = "";
+            pageSizeSelect.value = "50";
+            currentPage = 1;
+            loadAudit();
+        }
+
+        refreshButton.addEventListener("click", loadAudit);
+        resetButton.addEventListener("click", resetFilters);
+        prevPageButton.addEventListener("click", () => {
+            if (currentPage > 1) {
+                currentPage -= 1;
+                loadAudit();
+            }
+        });
+        nextPageButton.addEventListener("click", () => {
+            currentPage += 1;
+            loadAudit();
+        });
+
+        [filterOrderId, filterActorType, filterAction, filterStatus, filterRequestId, pageSizeSelect].forEach((element) => {
+            element.addEventListener("change", () => {
+                currentPage = 1;
+                loadAudit();
+            });
+            element.addEventListener("input", () => {
+                currentPage = 1;
+                loadAudit();
+            });
+        });
+
+        loadAudit();
+    </script>
+</body>
+</html>

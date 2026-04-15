@@ -1,0 +1,462 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Демо-магазин</title>
+    <style>
+        :root {
+            color-scheme: light;
+            font-family: Arial, sans-serif;
+        }
+        body {
+            margin: 0;
+            background: #f6f7fb;
+            color: #1f2937;
+        }
+        .page {
+            max-width: 1200px;
+            margin: 0 auto;
+            padding: 24px 16px 48px;
+        }
+        .hero {
+            background: linear-gradient(135deg, #1d4ed8, #2563eb 55%, #60a5fa);
+            color: #fff;
+            border-radius: 20px;
+            padding: 28px;
+            margin-bottom: 24px;
+        }
+        .hero h1 {
+            margin: 0 0 10px;
+        }
+        .hero p {
+            margin: 0 0 16px;
+            max-width: 760px;
+        }
+        .hero-actions {
+            display: flex;
+            gap: 12px;
+            flex-wrap: wrap;
+        }
+        .hero-actions a,
+        .hero-actions button,
+        .submit-button {
+            border: 0;
+            border-radius: 10px;
+            padding: 11px 16px;
+            font: inherit;
+            cursor: pointer;
+            text-decoration: none;
+        }
+        .hero-actions a {
+            background: rgba(255, 255, 255, 0.16);
+            color: #fff;
+        }
+        .hero-actions button,
+        .submit-button {
+            background: #fff;
+            color: #1d4ed8;
+            font-weight: bold;
+        }
+        .layout {
+            display: grid;
+            grid-template-columns: 2fr 1fr;
+            gap: 24px;
+            align-items: start;
+        }
+        .panel {
+            background: #fff;
+            border: 1px solid #e5e7eb;
+            border-radius: 18px;
+            padding: 20px;
+            box-shadow: 0 4px 18px rgba(15, 23, 42, 0.05);
+        }
+        .catalog {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
+            gap: 16px;
+        }
+        .card {
+            border: 1px solid #e5e7eb;
+            border-radius: 16px;
+            padding: 16px;
+            background: #fcfdff;
+        }
+        .card h3 {
+            margin-top: 0;
+            margin-bottom: 8px;
+        }
+        .price {
+            font-weight: bold;
+            margin-bottom: 8px;
+        }
+        .muted {
+            color: #6b7280;
+        }
+        .product-actions {
+            display: flex;
+            gap: 8px;
+            margin-top: 12px;
+        }
+        input,
+        textarea,
+        button {
+            font: inherit;
+        }
+        .product-actions input,
+        .customer-form input,
+        .customer-form textarea {
+            width: 100%;
+            box-sizing: border-box;
+            border: 1px solid #d1d5db;
+            border-radius: 10px;
+            padding: 10px 12px;
+        }
+        .product-actions button {
+            border: 0;
+            border-radius: 10px;
+            background: #2563eb;
+            color: #fff;
+            padding: 10px 14px;
+            cursor: pointer;
+        }
+        .customer-form {
+            display: grid;
+            gap: 12px;
+        }
+        .customer-form textarea {
+            min-height: 110px;
+            resize: vertical;
+        }
+        .cart-list {
+            display: grid;
+            gap: 10px;
+            margin: 16px 0;
+        }
+        .cart-item {
+            display: grid;
+            grid-template-columns: 1fr auto auto;
+            gap: 8px;
+            align-items: center;
+            border: 1px solid #e5e7eb;
+            border-radius: 12px;
+            padding: 10px 12px;
+            background: #f9fafb;
+        }
+        .cart-item button,
+        .secondary-button {
+            border: 0;
+            border-radius: 10px;
+            padding: 9px 12px;
+            cursor: pointer;
+            background: #e5e7eb;
+            color: #111827;
+        }
+        .seed-box {
+            border-top: 1px solid #e5e7eb;
+            margin-top: 18px;
+            padding-top: 18px;
+        }
+        .result {
+            margin-top: 16px;
+            padding: 12px;
+            border-radius: 12px;
+            background: #eff6ff;
+            white-space: pre-wrap;
+            word-break: break-word;
+        }
+        .empty {
+            padding: 14px;
+            border-radius: 12px;
+            background: #f9fafb;
+            color: #6b7280;
+        }
+        @media (max-width: 900px) {
+            .layout {
+                grid-template-columns: 1fr;
+            }
+        }
+    </style>
+</head>
+<body>
+    <div class="page">
+        <section class="hero">
+            <h1>Демо-магазин</h1>
+            <p>
+                Витрина тестовых товаров для проверки intake-потока. Можно собрать корзину,
+                отправить заказ в backend и одним кликом создать несколько тестовых заказов для
+                операторской и менеджерской панелей.
+            </p>
+            <div class="hero-actions">
+                <button id="fill-demo-customer" type="button">Заполнить демо-данные клиента</button>
+                <a href="/operator">Операторская панель</a>
+                <a href="/manager">Dashboard менеджера</a>
+                <a href="/order-form">Старая форма заказа</a>
+            </div>
+        </section>
+
+        <div class="layout">
+            <section class="panel">
+                <h2>Каталог</h2>
+                <p class="muted">Добавьте товары в корзину и отправьте заказ как обычную web-form заявку.</p>
+                <div class="catalog" id="catalog"></div>
+            </section>
+
+            <aside class="panel">
+                <h2>Корзина и клиент</h2>
+                <form class="customer-form" id="checkout-form">
+                    <input id="customer-name" name="customer_name" placeholder="Имя клиента" required />
+                    <input id="customer-email" name="customer_email" type="email" placeholder="Email клиента" required />
+                    <input id="customer-phone" name="customer_phone" placeholder="Телефон" />
+                    <input id="shipping-address" name="shipping_address" placeholder="Адрес доставки" required />
+                    <textarea id="notes" name="notes" placeholder="Комментарий к заказу"></textarea>
+
+                    <div>
+                        <strong>Товары</strong>
+                        <div class="cart-list" id="cart-list"></div>
+                    </div>
+
+                    <button class="submit-button" type="submit">Отправить заказ</button>
+                </form>
+
+                <div class="seed-box">
+                    <strong>Быстрый seed</strong>
+                    <p class="muted">Создаёт несколько тестовых заказов, чтобы сразу появились данные в dashboard.</p>
+                    <button class="secondary-button" id="seed-orders-button" type="button">Создать тестовые заказы</button>
+                </div>
+
+                <div class="result" id="result">Результат появится здесь.</div>
+            </aside>
+        </div>
+    </div>
+
+    <script>
+        const products = [
+            {
+                id: "chair-pro",
+                name: "Офисное кресло Pro",
+                price: 12990,
+                description: "Эргономичная спинка и регулировка по высоте для демонстрации B2B-заказов."
+            },
+            {
+                id: "desk-lite",
+                name: "Стол Lite 140",
+                price: 18990,
+                description: "Компактный рабочий стол для комплектации небольших офисов."
+            },
+            {
+                id: "lamp-smart",
+                name: "Лампа Smart LED",
+                price: 3490,
+                description: "Настольная лампа с регулировкой температуры света."
+            },
+            {
+                id: "cabinet-box",
+                name: "Тумба Box 3",
+                price: 8990,
+                description: "Тумба с тремя ящиками для рабочих мест и переговорных."
+            }
+        ];
+
+        const demoCustomers = [
+            {
+                customer_name: "ООО Демо Ритейл",
+                customer_email: "buyer@demo-retail.example",
+                customer_phone: "+7 999 100 20 30",
+                shipping_address: "Москва, Ленинский проспект, 15",
+                notes: "Демо-заказ для проверки клиентского потока."
+            },
+            {
+                customer_name: "ИП Тестов",
+                customer_email: "testov@example.com",
+                customer_phone: "+7 999 400 50 60",
+                shipping_address: "Санкт-Петербург, Невский проспект, 44",
+                notes: "Пожалуйста, подтвердите доставку в рабочее время."
+            }
+        ];
+
+        const cart = new Map();
+        const catalog = document.getElementById("catalog");
+        const cartList = document.getElementById("cart-list");
+        const result = document.getElementById("result");
+        const checkoutForm = document.getElementById("checkout-form");
+        const seedOrdersButton = document.getElementById("seed-orders-button");
+        const fillDemoCustomerButton = document.getElementById("fill-demo-customer");
+        const customerName = document.getElementById("customer-name");
+        const customerEmail = document.getElementById("customer-email");
+        const customerPhone = document.getElementById("customer-phone");
+        const shippingAddress = document.getElementById("shipping-address");
+        const notes = document.getElementById("notes");
+
+        function formatPrice(price) {
+            return new Intl.NumberFormat("ru-RU").format(price) + " руб.";
+        }
+
+        function setResult(text, isError = false) {
+            result.textContent = text;
+            result.style.background = isError ? "#fef2f2" : "#eff6ff";
+        }
+
+        function fillDemoCustomer() {
+            const profile = demoCustomers[Math.floor(Math.random() * demoCustomers.length)];
+            customerName.value = profile.customer_name;
+            customerEmail.value = profile.customer_email;
+            customerPhone.value = profile.customer_phone;
+            shippingAddress.value = profile.shipping_address;
+            notes.value = profile.notes;
+        }
+
+        function updateCart(productId, nextQuantity) {
+            const quantity = Math.max(0, Number(nextQuantity) || 0);
+            if (quantity <= 0) {
+                cart.delete(productId);
+            } else {
+                cart.set(productId, quantity);
+            }
+            renderCart();
+        }
+
+        function renderCatalog() {
+            catalog.innerHTML = products.map((product) => `
+                <article class="card">
+                    <h3>${product.name}</h3>
+                    <div class="price">${formatPrice(product.price)}</div>
+                    <div class="muted">${product.description}</div>
+                    <div class="product-actions">
+                        <input
+                            type="number"
+                            min="1"
+                            value="1"
+                            aria-label="Количество для ${product.name}"
+                            data-qty-for="${product.id}"
+                        />
+                        <button type="button" data-add-product="${product.id}">В корзину</button>
+                    </div>
+                </article>
+            `).join("");
+
+            document.querySelectorAll("[data-add-product]").forEach((button) => {
+                button.addEventListener("click", () => {
+                    const productId = button.dataset.addProduct;
+                    const qtyInput = document.querySelector(`[data-qty-for="${productId}"]`);
+                    const quantity = Number(qtyInput.value) || 1;
+                    updateCart(productId, (cart.get(productId) || 0) + Math.max(1, quantity));
+                });
+            });
+        }
+
+        function renderCart() {
+            const entries = Array.from(cart.entries());
+            if (!entries.length) {
+                cartList.innerHTML = `<div class="empty">Корзина пуста. Добавьте хотя бы один товар.</div>`;
+                return;
+            }
+
+            cartList.innerHTML = entries.map(([productId, quantity]) => {
+                const product = products.find((item) => item.id === productId);
+                return `
+                    <div class="cart-item">
+                        <div>
+                            <strong>${product.name}</strong>
+                            <div class="muted">${formatPrice(product.price)} за шт.</div>
+                        </div>
+                        <input
+                            type="number"
+                            min="0"
+                            value="${quantity}"
+                            aria-label="Количество ${product.name}"
+                            data-cart-qty="${productId}"
+                        />
+                        <button type="button" data-remove-product="${productId}">Удалить</button>
+                    </div>
+                `;
+            }).join("");
+
+            document.querySelectorAll("[data-cart-qty]").forEach((input) => {
+                input.addEventListener("change", () => updateCart(input.dataset.cartQty, input.value));
+            });
+
+            document.querySelectorAll("[data-remove-product]").forEach((button) => {
+                button.addEventListener("click", () => updateCart(button.dataset.removeProduct, 0));
+            });
+        }
+
+        function cartToItemsText() {
+            return Array.from(cart.entries()).map(([productId, quantity]) => {
+                const product = products.find((item) => item.id === productId);
+                return `${product.name}, ${quantity}`;
+            }).join("\n");
+        }
+
+        checkoutForm.addEventListener("submit", async (event) => {
+            event.preventDefault();
+
+            if (!cart.size) {
+                setResult("Сначала добавьте товары в корзину.", true);
+                return;
+            }
+
+            const payload = {
+                customer_name: customerName.value.trim(),
+                customer_email: customerEmail.value.trim(),
+                customer_phone: customerPhone.value.trim(),
+                shipping_address: shippingAddress.value.trim(),
+                notes: notes.value.trim(),
+                items: cartToItemsText()
+            };
+
+            const response = await fetch("/api/v1/intake/web-form", {
+                method: "POST",
+                headers: { "Content-Type": "application/json" },
+                body: JSON.stringify(payload)
+            });
+            const data = await response.json();
+
+            if (!response.ok) {
+                setResult(JSON.stringify(data, null, 2), true);
+                return;
+            }
+
+            const lines = [
+                `Заказ отправлен: ${data.order.id}`,
+                `Статус: ${data.order.status}`,
+                `Queue item: ${data.queue_item_id}`,
+                "",
+                JSON.stringify(data.validation, null, 2)
+            ];
+            setResult(lines.join("\n"));
+        });
+
+        seedOrdersButton.addEventListener("click", async () => {
+            seedOrdersButton.disabled = true;
+            setResult("Создаю тестовые заказы...");
+
+            try {
+                const response = await fetch("/api/v1/demo-orders/seed", {
+                    method: "POST",
+                    headers: { "Content-Type": "application/json" },
+                    body: JSON.stringify({})
+                });
+                const data = await response.json();
+                if (!response.ok) {
+                    setResult(JSON.stringify(data, null, 2), true);
+                    return;
+                }
+
+                const createdIds = (data.orders || []).map((order) => order.order.id).join(", ");
+                setResult(`Создано тестовых заказов: ${data.created}\nID: ${createdIds}`);
+            } catch (error) {
+                setResult(`Не удалось создать тестовые заказы: ${error}`, true);
+            } finally {
+                seedOrdersButton.disabled = false;
+            }
+        });
+
+        fillDemoCustomerButton.addEventListener("click", fillDemoCustomer);
+
+        fillDemoCustomer();
+        renderCatalog();
+        renderCart();
+    </script>
+</body>
+</html>

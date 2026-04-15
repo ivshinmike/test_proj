@@ -1,0 +1,32 @@
+services:
+  order-intake:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    ports:
+      - "8000:8000"
+    env_file:
+      - .env
+    environment:
+      APP_HOST: 0.0.0.0
+      DATABASE_PATH: data/orders.db
+      LOG_FILE_PATH: data/logs/backend.log
+      AUDIT_LOG_FILE_PATH: data/logs/audit.log
+    volumes:
+      - order_intake_data:/app/data
+    healthcheck:
+      test:
+        [
+          "CMD",
+          "python",
+          "-c",
+          "import sys, urllib.request; sys.exit(0 if urllib.request.urlopen('http://127.0.0.1:8000/health').status == 200 else 1)",
+        ]
+      interval: 30s
+      timeout: 5s
+      retries: 5
+      start_period: 10s
+    restart: unless-stopped
+
+volumes:
+  order_intake_data:

@@ -1,0 +1,81 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Форма заказа</title>
+    <style>
+        body {
+            font-family: Arial, sans-serif;
+            max-width: 760px;
+            margin: 40px auto;
+            padding: 0 16px;
+            line-height: 1.5;
+        }
+        form {
+            display: grid;
+            gap: 12px;
+        }
+        input, textarea, button {
+            font: inherit;
+            padding: 10px;
+        }
+        textarea {
+            min-height: 120px;
+        }
+        .hint {
+            color: #666;
+            font-size: 14px;
+        }
+        .result {
+            margin-top: 20px;
+            padding: 12px;
+            border: 1px solid #ddd;
+            white-space: pre-wrap;
+            background: #fafafa;
+        }
+    </style>
+</head>
+<body>
+    <h1>Приём заказа</h1>
+    <p>Эта форма отправляет заказ в backend, запускает валидацию и при необходимости возвращает уточняющие вопросы для клиента.</p>
+
+    <form id="order-form">
+        <input name="customer_name" placeholder="Имя клиента" required />
+        <input name="customer_email" type="email" placeholder="Email клиента" required />
+        <input name="customer_phone" placeholder="Телефон" />
+        <input name="shipping_address" placeholder="Адрес доставки" required />
+        <textarea name="items" placeholder="Товары: по одному на строку. Формат: Товар, 2" required></textarea>
+        <textarea name="notes" placeholder="Комментарий к заказу"></textarea>
+        <button type="submit">Отправить заказ</button>
+        <div class="hint">Пример строки товара: Футболка красная, 2</div>
+    </form>
+
+    <div class="result" id="result">Результат отправки появится здесь.</div>
+
+    <script>
+        const form = document.getElementById("order-form");
+        const result = document.getElementById("result");
+
+        form.addEventListener("submit", async (event) => {
+            event.preventDefault();
+
+            const formData = new FormData(form);
+            const payload = Object.fromEntries(formData.entries());
+
+            const response = await fetch("/api/v1/intake/web-form", {
+                method: "POST",
+                headers: { "Content-Type": "application/json" },
+                body: JSON.stringify(payload),
+            });
+
+            const data = await response.json();
+            let text = JSON.stringify(data, null, 2);
+            if (data.validation?.customer_reply_text) {
+                text += "\n\nУточняющий ответ клиенту:\n" + data.validation.customer_reply_text;
+            }
+            result.textContent = text;
+        });
+    </script>
+</body>
+</html>

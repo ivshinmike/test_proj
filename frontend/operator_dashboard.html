@@ -1,0 +1,333 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Операторская панель</title>
+    <style>
+        body {
+            font-family: Arial, sans-serif;
+            margin: 32px;
+            line-height: 1.4;
+        }
+        h1, h2 {
+            margin-bottom: 8px;
+        }
+        .grid {
+            display: grid;
+            grid-template-columns: 1fr 1fr 1fr;
+            gap: 24px;
+        }
+        table {
+            width: 100%;
+            border-collapse: collapse;
+            font-size: 14px;
+        }
+        th, td {
+            border: 1px solid #ddd;
+            padding: 8px;
+            vertical-align: top;
+            text-align: left;
+        }
+        th {
+            background: #f5f5f5;
+        }
+        .toolbar {
+            margin-bottom: 20px;
+            display: flex;
+            gap: 12px;
+            align-items: center;
+        }
+        button {
+            padding: 10px 14px;
+            cursor: pointer;
+        }
+        .muted {
+            color: #666;
+        }
+        @media (max-width: 980px) {
+            .grid {
+                grid-template-columns: 1fr;
+            }
+        }
+        .messages-panel {
+            margin-top: 24px;
+        }
+        .filters {
+            display: grid;
+            grid-template-columns: repeat(4, minmax(0, 1fr));
+            gap: 12px;
+            margin-bottom: 12px;
+        }
+        .filters input, .filters select {
+            padding: 8px;
+            font: inherit;
+        }
+        .message-card {
+            border: 1px solid #ddd;
+            padding: 10px;
+            margin-bottom: 8px;
+            background: #fafafa;
+        }
+        .message-meta {
+            color: #666;
+            font-size: 12px;
+            margin-bottom: 6px;
+        }
+    </style>
+</head>
+<body>
+    <h1>Операторская панель</h1>
+    <p class="muted">Здесь можно смотреть поступившие заказы и состояние единой очереди обработки.</p>
+
+    <div class="toolbar">
+        <button id="refresh-button" type="button">Обновить сейчас</button>
+        <button id="reset-audit-filters-button" type="button">Сбросить фильтры</button>
+        <a href="/demo-shop">Открыть демо-магазин</a>
+        <a href="/operator/audit">Открыть аудит отдельно</a>
+        <a href="/manager">Открыть dashboard менеджера</a>
+        <span class="muted">Автообновление каждые 5 секунд</span>
+        <span class="muted" id="selected-order-label">Заказ не выбран</span>
+    </div>
+
+    <div class="grid">
+        <section>
+            <h2>Заказы</h2>
+            <table>
+                <thead>
+                    <tr>
+                        <th>ID</th>
+                        <th>Канал</th>
+                        <th>Клиент</th>
+                        <th>Email</th>
+                        <th>Статус</th>
+                        <th>Уточнение</th>
+                        <th>Действия</th>
+                        <th>Создан</th>
+                    </tr>
+                </thead>
+                <tbody id="orders-body"></tbody>
+            </table>
+        </section>
+
+        <section>
+            <h2>Очередь</h2>
+            <table>
+                <thead>
+                    <tr>
+                        <th>ID</th>
+                        <th>Order ID</th>
+                        <th>Канал</th>
+                        <th>Статус</th>
+                        <th>Ошибка</th>
+                        <th>Обработано</th>
+                    </tr>
+                </thead>
+                <tbody id="queue-body"></tbody>
+            </table>
+        </section>
+
+        <section>
+            <h2>Аудит</h2>
+            <div class="filters">
+                <select id="audit-actor-type">
+                    <option value="">Все actor_type</option>
+                    <option value="operator">operator</option>
+                    <option value="system">system</option>
+                </select>
+                <input id="audit-action" placeholder="Фильтр по action" />
+                <select id="audit-status">
+                    <option value="">Все status</option>
+                    <option value="sent">sent</option>
+                    <option value="skipped">skipped</option>
+                    <option value="failed">failed</option>
+                </select>
+                <input id="audit-request-id" placeholder="Поиск по request_id" />
+            </div>
+            <table>
+                <thead>
+                    <tr>
+                        <th>ID</th>
+                        <th>Actor</th>
+                        <th>Action</th>
+                        <th>Status</th>
+                        <th>Created</th>
+                    </tr>
+                </thead>
+                <tbody id="audit-body"></tbody>
+            </table>
+        </section>
+    </div>
+
+    <section class="messages-panel">
+        <h2>История диалога</h2>
+        <div id="messages-container">Выберите заказ, чтобы увидеть сообщения.</div>
+    </section>
+
+    <script>
+        const ordersBody = document.getElementById("orders-body");
+        const queueBody = document.getElementById("queue-body");
+        const auditBody = document.getElementById("audit-body");
+        const refreshButton = document.getElementById("refresh-button");
+        const resetAuditFiltersButton = document.getElementById("reset-audit-filters-button");
+        const messagesContainer = document.getElementById("messages-container");
+        const selectedOrderLabel = document.getElementById("selected-order-label");
+        const auditActorType = document.getElementById("audit-actor-type");
+        const auditAction = document.getElementById("audit-action");
+        const auditStatus = document.getElementById("audit-status");
+        const auditRequestId = document.getElementById("audit-request-id");
+        let selectedOrderId = null;
+
+        function renderRows(container, rows, keys) {
+            if (!rows.length) {
+                container.innerHTML = "<tr><td colspan='" + keys.length + "'>Нет данных</td></tr>";
+                return;
+            }
+
+            container.innerHTML = rows.map((row) => {
+                const cells = keys.map((key) => `<td>${row[key] ?? ""}</td>`).join("");
+                return `<tr>${cells}</tr>`;
+            }).join("");
+        }
+
+        async function loadMessages(orderId) {
+            selectedOrderId = orderId;
+            selectedOrderLabel.textContent = `Выбран заказ: ${orderId}`;
+
+            const response = await fetch(`/api/v1/orders/${orderId}/messages`);
+            const data = await response.json();
+
+            if (!data.items.length) {
+                messagesContainer.innerHTML = "История сообщений пока пуста.";
+                return;
+            }
+
+            messagesContainer.innerHTML = data.items.map((message) => `
+                <div class="message-card">
+                    <div class="message-meta">
+                        ${message.direction} | ${message.message_type} | ${message.delivery_status} | ${message.created_at}
+                    </div>
+                    <div><strong>${message.subject ?? ""}</strong></div>
+                    <div>${message.body ?? ""}</div>
+                </div>
+            `).join("");
+        }
+
+        async function sendClarification(orderId, defaultText) {
+            const messageText = window.prompt("Текст уточнения для клиента:", defaultText || "");
+            if (messageText === null) {
+                return;
+            }
+
+            const response = await fetch(`/api/v1/orders/${orderId}/send-clarification`, {
+                method: "POST",
+                headers: { "Content-Type": "application/json" },
+                body: JSON.stringify({ message_text: messageText }),
+            });
+
+            const data = await response.json();
+            if (!response.ok) {
+                alert(data.detail || "Не удалось отправить уточнение");
+                return;
+            }
+
+            await refreshData();
+            await loadMessages(orderId);
+        }
+
+        async function refreshData() {
+            const auditParams = new URLSearchParams();
+            if (selectedOrderId) {
+                auditParams.set("order_id", selectedOrderId);
+            }
+            if (auditActorType.value) {
+                auditParams.set("actor_type", auditActorType.value);
+            }
+            if (auditAction.value.trim()) {
+                auditParams.set("action", auditAction.value.trim());
+            }
+            if (auditStatus.value) {
+                auditParams.set("status", auditStatus.value);
+            }
+            if (auditRequestId.value.trim()) {
+                auditParams.set("request_id", auditRequestId.value.trim());
+            }
+
+            const auditUrl = `/api/v1/audit-logs${auditParams.toString() ? "?" + auditParams.toString() : ""}`;
+
+            const [ordersResponse, queueResponse, auditResponse] = await Promise.all([
+                fetch("/api/v1/orders"),
+                fetch("/api/v1/queue"),
+                fetch(auditUrl),
+            ]);
+
+            const orders = await ordersResponse.json();
+            const queue = await queueResponse.json();
+            const audit = await auditResponse.json();
+
+            if (!orders.items.length) {
+                ordersBody.innerHTML = "<tr><td colspan='8'>Нет данных</td></tr>";
+            } else {
+                ordersBody.innerHTML = orders.items.map((order) => `
+                    <tr>
+                        <td><button type="button" data-order-id="${order.id}" class="open-order">${order.id}</button></td>
+                        <td>${order.source_channel ?? ""}</td>
+                        <td>${order.customer_name ?? ""}</td>
+                        <td>${order.customer_email ?? ""}</td>
+                        <td>${order.status ?? ""}</td>
+                        <td>${order.customer_reply_text ?? ""}</td>
+                        <td>
+                            <button type="button" class="send-clarification" data-order-id="${order.id}" data-message="${(order.customer_reply_text ?? "").replace(/"/g, "&quot;")}">
+                                Отправить уточнение
+                            </button>
+                        </td>
+                        <td>${order.created_at ?? ""}</td>
+                    </tr>
+                `).join("");
+            }
+
+            renderRows(
+                queueBody,
+                queue.items,
+                ["id", "order_id", "source_channel", "status", "error_message", "processed_at"],
+            );
+
+            renderRows(
+                auditBody,
+                audit.items,
+                ["id", "actor_type", "action", "status", "created_at"],
+            );
+
+            document.querySelectorAll(".open-order").forEach((button) => {
+                button.addEventListener("click", () => loadMessages(button.dataset.orderId));
+            });
+
+            document.querySelectorAll(".send-clarification").forEach((button) => {
+                button.addEventListener("click", () => sendClarification(button.dataset.orderId, button.dataset.message));
+            });
+
+            if (selectedOrderId) {
+                await loadMessages(selectedOrderId);
+            }
+        }
+
+        refreshButton.addEventListener("click", refreshData);
+        resetAuditFiltersButton.addEventListener("click", async () => {
+            auditActorType.value = "";
+            auditAction.value = "";
+            auditStatus.value = "";
+            auditRequestId.value = "";
+            selectedOrderId = null;
+            selectedOrderLabel.textContent = "Заказ не выбран";
+            messagesContainer.innerHTML = "Выберите заказ, чтобы увидеть сообщения.";
+            await refreshData();
+        });
+        [auditActorType, auditAction, auditStatus, auditRequestId].forEach((element) => {
+            element.addEventListener("change", refreshData);
+            element.addEventListener("input", refreshData);
+        });
+        refreshData();
+        setInterval(refreshData, 5000);
+    </script>
+</body>
+</html>
